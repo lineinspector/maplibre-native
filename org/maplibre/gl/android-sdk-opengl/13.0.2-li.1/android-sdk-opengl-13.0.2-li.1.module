@@ -1,0 +1,265 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "org.maplibre.gl",
+    "module": "android-sdk-opengl",
+    "version": "13.0.2-li.1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.14.4"
+    }
+  },
+  "variants": [
+    {
+      "name": "openglReleaseApiElements-published",
+      "attributes": {
+        "com.android.build.api.attributes.ProductFlavor:renderer": "opengl",
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "androidJvm",
+        "renderer": "opengl"
+      },
+      "dependencies": [
+        {
+          "group": "org.maplibre.gl",
+          "module": "android-sdk-geojson",
+          "version": {
+            "requires": "6.0.1"
+          }
+        },
+        {
+          "group": "org.maplibre.gl",
+          "module": "maplibre-android-gestures",
+          "version": {
+            "requires": "0.0.4"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.0.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "android-sdk-opengl-13.0.2-li.1.aar",
+          "url": "android-sdk-opengl-13.0.2-li.1.aar",
+          "size": 18792788,
+          "sha512": "8af131d23cce88181181c589104284b1e45a401a5a4561dc3bcbccc5438f531dc463dc988131717748f120b514fe6a44d55d4bde8bcfaf60a9859b2124765041",
+          "sha256": "26a211441779c7071f8d2af691bc04d953f5fd7377dafdccaaa1dda69424e056",
+          "sha1": "624b1dc2d684f4ec798b43adec4c88fe1d8cfb14",
+          "md5": "b057e2560404c7ed7ef40a391efc7025"
+        }
+      ]
+    },
+    {
+      "name": "openglReleaseRuntimeElements-published",
+      "attributes": {
+        "com.android.build.api.attributes.ProductFlavor:renderer": "opengl",
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "androidJvm",
+        "renderer": "opengl"
+      },
+      "dependencies": [
+        {
+          "group": "org.maplibre.gl",
+          "module": "android-sdk-turf",
+          "version": {
+            "requires": "6.0.1"
+          },
+          "excludes": [
+            {
+              "group": "commons-logging",
+              "module": "commons-logging"
+            },
+            {
+              "group": "commons-collections",
+              "module": "commons-collections"
+            }
+          ]
+        },
+        {
+          "group": "androidx.annotation",
+          "module": "annotation",
+          "version": {
+            "requires": "1.8.2"
+          },
+          "excludes": [
+            {
+              "group": "commons-logging",
+              "module": "commons-logging"
+            },
+            {
+              "group": "commons-collections",
+              "module": "commons-collections"
+            }
+          ]
+        },
+        {
+          "group": "androidx.fragment",
+          "module": "fragment",
+          "version": {
+            "requires": "1.8.2"
+          },
+          "excludes": [
+            {
+              "group": "commons-logging",
+              "module": "commons-logging"
+            },
+            {
+              "group": "commons-collections",
+              "module": "commons-collections"
+            }
+          ]
+        },
+        {
+          "group": "com.squareup.okhttp3",
+          "module": "okhttp",
+          "version": {
+            "requires": "4.12.0"
+          },
+          "excludes": [
+            {
+              "group": "commons-logging",
+              "module": "commons-logging"
+            },
+            {
+              "group": "commons-collections",
+              "module": "commons-collections"
+            }
+          ]
+        },
+        {
+          "group": "com.jakewharton.timber",
+          "module": "timber",
+          "version": {
+            "requires": "5.0.1"
+          },
+          "excludes": [
+            {
+              "group": "commons-logging",
+              "module": "commons-logging"
+            },
+            {
+              "group": "commons-collections",
+              "module": "commons-collections"
+            }
+          ]
+        },
+        {
+          "group": "androidx.interpolator",
+          "module": "interpolator",
+          "version": {
+            "requires": "1.0.0"
+          },
+          "excludes": [
+            {
+              "group": "commons-logging",
+              "module": "commons-logging"
+            },
+            {
+              "group": "commons-collections",
+              "module": "commons-collections"
+            }
+          ]
+        },
+        {
+          "group": "org.maplibre.gl",
+          "module": "android-sdk-geojson",
+          "version": {
+            "requires": "6.0.1"
+          },
+          "excludes": [
+            {
+              "group": "commons-logging",
+              "module": "commons-logging"
+            },
+            {
+              "group": "commons-collections",
+              "module": "commons-collections"
+            }
+          ]
+        },
+        {
+          "group": "org.maplibre.gl",
+          "module": "maplibre-android-gestures",
+          "version": {
+            "requires": "0.0.4"
+          },
+          "excludes": [
+            {
+              "group": "commons-logging",
+              "module": "commons-logging"
+            },
+            {
+              "group": "commons-collections",
+              "module": "commons-collections"
+            }
+          ]
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.0.20"
+          },
+          "excludes": [
+            {
+              "group": "commons-logging",
+              "module": "commons-logging"
+            },
+            {
+              "group": "commons-collections",
+              "module": "commons-collections"
+            }
+          ]
+        }
+      ],
+      "files": [
+        {
+          "name": "android-sdk-opengl-13.0.2-li.1.aar",
+          "url": "android-sdk-opengl-13.0.2-li.1.aar",
+          "size": 18792788,
+          "sha512": "8af131d23cce88181181c589104284b1e45a401a5a4561dc3bcbccc5438f531dc463dc988131717748f120b514fe6a44d55d4bde8bcfaf60a9859b2124765041",
+          "sha256": "26a211441779c7071f8d2af691bc04d953f5fd7377dafdccaaa1dda69424e056",
+          "sha1": "624b1dc2d684f4ec798b43adec4c88fe1d8cfb14",
+          "md5": "b057e2560404c7ed7ef40a391efc7025"
+        }
+      ]
+    },
+    {
+      "name": "openglReleaseSourcesElements-published",
+      "attributes": {
+        "com.android.build.api.attributes.ProductFlavor:renderer": "opengl",
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "androidJvm",
+        "renderer": "opengl"
+      },
+      "files": [
+        {
+          "name": "android-sdk-opengl-13.0.2-li.1-sources.jar",
+          "url": "android-sdk-opengl-13.0.2-li.1-sources.jar",
+          "size": 857539,
+          "sha512": "b9b35e70559be8a1dd9c59c0fc684cf68199439b2cb0df591316d12568f39e9fa2d9870cc0f216611195b891347995df3144976834f8911a70e0107521407d67",
+          "sha256": "25be7517a996f379fe3aef8cb63d7d87de09c5febc65d6cf411437e89296671a",
+          "sha1": "e421f4f7372de3c498b338cb3f9f10b50223f626",
+          "md5": "4c530c11eb60af7e0a0e109980fb65bb"
+        }
+      ]
+    }
+  ]
+}
