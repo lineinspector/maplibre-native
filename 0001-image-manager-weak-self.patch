@@ -1,0 +1,50 @@
+diff --git a/src/mbgl/renderer/image_manager.cpp b/src/mbgl/renderer/image_manager.cpp
+index 9327f7a..aa676bd 100644
+--- a/src/mbgl/renderer/image_manager.cpp
++++ b/src/mbgl/renderer/image_manager.cpp
+@@ -260,10 +260,20 @@ void ImageManager::checkMissingAndNotify(ImageRequestor& requestor, const ImageR
+                 requestor.addPendingRequest(missingImage);
+             }
+ 
+-            auto removePendingRequests = [this, missingImage] {
+-                std::scoped_lock readWriteLock(rwLock);
+-                auto existingRequest = requestedImages.find(missingImage);
+-                if (existingRequest == requestedImages.end()) {
++            // Guard against ImageManager destruction between the time this
++            // callback was scheduled (via Scheduler::bindOnce) and the time it
++            // actually runs on the GL render thread. Without this guard the
++            // callback can dereference a destroyed ImageManager and lock a
++            // destroyed recursive_mutex (rwLock). Reproduced on Android 16
++            // (Pixel 7a) with maplibre-native 13.0.2 + maplibre-react-native
++            // 11.0.0-beta.30 when a SurfaceView destroy/recreate races a
++            // pending onStyleImageMissing callback.
++            auto removePendingRequests = [weakSelf = weak_from_this(), missingImage] {
++                auto self = weakSelf.lock();
++                if (!self) return;
++                std::scoped_lock readWriteLock(self->rwLock);
++                auto existingRequest = self->requestedImages.find(missingImage);
++                if (existingRequest == self->requestedImages.end()) {
+                     return;
+                 }
+ 
+diff --git a/src/mbgl/renderer/image_manager.hpp b/src/mbgl/renderer/image_manager.hpp
+index 465fcd8..634b0d8 100644
+--- a/src/mbgl/renderer/image_manager.hpp
++++ b/src/mbgl/renderer/image_manager.hpp
+@@ -4,6 +4,7 @@
+ #include <mbgl/util/immutable.hpp>
+ 
+ #include <map>
++#include <memory>
+ #include <mutex>
+ #include <set>
+ #include <string>
+@@ -24,7 +25,7 @@ class ImageRequestor;
+  * @brief tracks requests for icon images from tile workers and sends responses
+  * when the requests are fulfilled.
+  */
+-class ImageManager {
++class ImageManager : public std::enable_shared_from_this<ImageManager> {
+ public:
+     ImageManager();
+     ImageManager(const ImageManager&) = delete;
