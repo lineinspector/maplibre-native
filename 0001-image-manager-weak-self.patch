@@ -1,8 +1,8 @@
 diff --git a/src/mbgl/renderer/image_manager.cpp b/src/mbgl/renderer/image_manager.cpp
-index 9327f7a..aa676bd 100644
+index 9327f7a08f99..864b70cf9ca3 100644
 --- a/src/mbgl/renderer/image_manager.cpp
 +++ b/src/mbgl/renderer/image_manager.cpp
-@@ -260,10 +260,20 @@ void ImageManager::checkMissingAndNotify(ImageRequestor& requestor, const ImageR
+@@ -260,10 +260,12 @@ void ImageManager::checkMissingAndNotify(ImageRequestor& requestor, const ImageR
                  requestor.addPendingRequest(missingImage);
              }
  
@@ -10,14 +10,6 @@ index 9327f7a..aa676bd 100644
 -                std::scoped_lock readWriteLock(rwLock);
 -                auto existingRequest = requestedImages.find(missingImage);
 -                if (existingRequest == requestedImages.end()) {
-+            // Guard against ImageManager destruction between the time this
-+            // callback was scheduled (via Scheduler::bindOnce) and the time it
-+            // actually runs on the GL render thread. Without this guard the
-+            // callback can dereference a destroyed ImageManager and lock a
-+            // destroyed recursive_mutex (rwLock). Reproduced on Android 16
-+            // (Pixel 7a) with maplibre-native 13.0.2 + maplibre-react-native
-+            // 11.0.0-beta.30 when a SurfaceView destroy/recreate races a
-+            // pending onStyleImageMissing callback.
 +            auto removePendingRequests = [weakSelf = weak_from_this(), missingImage] {
 +                auto self = weakSelf.lock();
 +                if (!self) return;
@@ -28,7 +20,7 @@ index 9327f7a..aa676bd 100644
                  }
  
 diff --git a/src/mbgl/renderer/image_manager.hpp b/src/mbgl/renderer/image_manager.hpp
-index 465fcd8..634b0d8 100644
+index 465fcd8aad3b..293ff64789a6 100644
 --- a/src/mbgl/renderer/image_manager.hpp
 +++ b/src/mbgl/renderer/image_manager.hpp
 @@ -4,6 +4,7 @@
@@ -39,12 +31,214 @@ index 465fcd8..634b0d8 100644
  #include <mutex>
  #include <set>
  #include <string>
-@@ -24,7 +25,7 @@ class ImageRequestor;
+@@ -24,9 +25,9 @@ class ImageRequestor;
   * @brief tracks requests for icon images from tile workers and sends responses
   * when the requests are fulfilled.
   */
 -class ImageManager {
 +class ImageManager : public std::enable_shared_from_this<ImageManager> {
  public:
-     ImageManager();
+-    ImageManager();
++    static std::shared_ptr<ImageManager> create() { return std::shared_ptr<ImageManager>(new ImageManager()); }
      ImageManager(const ImageManager&) = delete;
+     ImageManager& operator=(const ImageManager&) = delete;
+     ~ImageManager();
+@@ -57,6 +58,10 @@ public:
+     void clear();
+ 
+ private:
++    // Private so instances can only be created via `create()`, guaranteeing
++    // shared_ptr ownership and well-defined `weak_from_this()` behavior.
++    ImageManager();
++
+     void checkMissingAndNotify(ImageRequestor&, const ImageRequestPair&);
+     void notify(ImageRequestor&, const ImageRequestPair&) const;
+ 
+diff --git a/src/mbgl/renderer/render_orchestrator.cpp b/src/mbgl/renderer/render_orchestrator.cpp
+index 3c3419bf83cf..e4511c1a0e43 100644
+--- a/src/mbgl/renderer/render_orchestrator.cpp
++++ b/src/mbgl/renderer/render_orchestrator.cpp
+@@ -117,7 +117,7 @@ RenderOrchestrator::RenderOrchestrator(bool backgroundLayerAsColor_,
+                                        const std::optional<std::string>& localFontFamily_)
+     : observer(&nullObserver()),
+       glyphManager(std::make_unique<GlyphManager>(std::make_unique<LocalGlyphRasterizer>(localFontFamily_))),
+-      imageManager(std::make_unique<ImageManager>()),
++      imageManager(ImageManager::create()),
+       lineAtlas(std::make_unique<LineAtlas>()),
+       patternAtlas(std::make_unique<PatternAtlas>()),
+       imageImpls(makeMutable<std::vector<Immutable<style::Image::Impl>>>()),
+diff --git a/test/include/mbgl/test/vector_tile_test.hpp b/test/include/mbgl/test/vector_tile_test.hpp
+index 9ae85853b4eb..5cf618a5adba 100644
+--- a/test/include/mbgl/test/vector_tile_test.hpp
++++ b/test/include/mbgl/test/vector_tile_test.hpp
+@@ -23,7 +23,7 @@ public:
+     util::RunLoop loop;
+     AnnotationManager annotationManager{style};
+ 
+-    const std::shared_ptr<ImageManager> imageManager = std::make_shared<ImageManager>();
++    const std::shared_ptr<ImageManager> imageManager = ImageManager::create();
+     const std::shared_ptr<GlyphManager> glyphManager = std::make_shared<GlyphManager>();
+     gfx::DynamicTextureAtlasPtr dynamicTextureAtlas;
+     TaggedScheduler threadPool;
+diff --git a/test/renderer/image_manager.test.cpp b/test/renderer/image_manager.test.cpp
+index 282b4982259f..d504d2e661d8 100644
+--- a/test/renderer/image_manager.test.cpp
++++ b/test/renderer/image_manager.test.cpp
+@@ -16,13 +16,15 @@
+ using namespace mbgl;
+ 
+ TEST(ImageManager, Missing) {
+-    ImageManager imageManager;
++    auto imageManagerPtr = ImageManager::create();
++    auto& imageManager = *imageManagerPtr;
+     EXPECT_FALSE(imageManager.getImage("doesnotexist"));
+ }
+ 
+ TEST(ImageManager, Basic) {
+     FixtureLog log;
+-    ImageManager imageManager;
++    auto imageManagerPtr = ImageManager::create();
++    auto& imageManager = *imageManagerPtr;
+ 
+     auto images = parseSprite("default",
+                               util::read_file("test/fixtures/annotations/emerald.png"),
+@@ -39,7 +41,8 @@ TEST(ImageManager, Basic) {
+ 
+ TEST(ImageManager, AddRemove) {
+     FixtureLog log;
+-    ImageManager imageManager;
++    auto imageManagerPtr = ImageManager::create();
++    auto& imageManager = *imageManagerPtr;
+ 
+     imageManager.addImage(makeMutable<style::Image::Impl>("one", PremultipliedImage({16, 16}), 2.0f));
+     imageManager.addImage(makeMutable<style::Image::Impl>("two", PremultipliedImage({16, 16}), 2.0f));
+@@ -55,7 +58,8 @@ TEST(ImageManager, AddRemove) {
+ 
+ TEST(ImageManager, Update) {
+     FixtureLog log;
+-    ImageManager imageManager;
++    auto imageManagerPtr = ImageManager::create();
++    auto& imageManager = *imageManagerPtr;
+ 
+     imageManager.addImage(makeMutable<style::Image::Impl>("one", PremultipliedImage({16, 16}), 2.0f));
+     EXPECT_EQ(0, imageManager.updatedImageVersions.size());
+@@ -67,7 +71,8 @@ TEST(ImageManager, Update) {
+ 
+ TEST(ImageManager, RemoveReleasesBinPackRect) {
+     FixtureLog log;
+-    ImageManager imageManager;
++    auto imageManagerPtr = ImageManager::create();
++    auto& imageManager = *imageManagerPtr;
+ 
+     imageManager.addImage(makeMutable<style::Image::Impl>("big", PremultipliedImage({32, 32}), 1.0f));
+     EXPECT_TRUE(imageManager.getImage("big"));
+@@ -97,7 +102,7 @@ public:
+ 
+ TEST(ImageManager, NotifiesRequestorWhenSpriteIsLoaded) {
+     util::RunLoop runLoop;
+-    auto imageManagerPtr = std::make_shared<ImageManager>();
++    auto imageManagerPtr = ImageManager::create();
+     auto& imageManager = *imageManagerPtr;
+     StubImageRequestor requestor(imageManagerPtr);
+     bool notified = false;
+@@ -126,7 +131,7 @@ TEST(ImageManager, NotifiesRequestorWhenSpriteIsLoaded) {
+ }
+ 
+ TEST(ImageManager, NotifiesRequestorImmediatelyIfDependenciesAreSatisfied) {
+-    auto imageManagerPtr = std::make_shared<ImageManager>();
++    auto imageManagerPtr = ImageManager::create();
+     auto& imageManager = *imageManagerPtr;
+     StubImageRequestor requestor(imageManagerPtr);
+     bool notified = false;
+@@ -164,7 +169,7 @@ public:
+ 
+ TEST(ImageManager, OnStyleImageMissingBeforeSpriteLoaded) {
+     util::RunLoop runLoop;
+-    auto imageManagerPtr = std::make_shared<ImageManager>();
++    auto imageManagerPtr = ImageManager::create();
+     auto& imageManager = *imageManagerPtr;
+     StubImageRequestor requestor(imageManagerPtr);
+     StubImageManagerObserver observer;
+@@ -220,7 +225,7 @@ TEST(ImageManager, OnStyleImageMissingBeforeSpriteLoaded) {
+ 
+ TEST(ImageManager, OnStyleImageMissingAfterSpriteLoaded) {
+     util::RunLoop runLoop;
+-    auto imageManagerPtr = std::make_shared<ImageManager>();
++    auto imageManagerPtr = ImageManager::create();
+     auto& imageManager = *imageManagerPtr;
+     StubImageRequestor requestor(imageManagerPtr);
+     StubImageManagerObserver observer;
+@@ -257,7 +262,7 @@ TEST(ImageManager, OnStyleImageMissingAfterSpriteLoaded) {
+ 
+ TEST(ImageManager, RemoveUnusedStyleImages) {
+     util::RunLoop runLoop;
+-    auto imageManagerPtr = std::make_shared<ImageManager>();
++    auto imageManagerPtr = ImageManager::create();
+     auto& imageManager = *imageManagerPtr;
+     StubImageManagerObserver observer;
+     imageManager.setObserver(&observer);
+diff --git a/test/style/source.test.cpp b/test/style/source.test.cpp
+index fd02e7aa540e..181340d35c28 100644
+--- a/test/style/source.test.cpp
++++ b/test/style/source.test.cpp
+@@ -63,7 +63,7 @@ public:
+     Transform transform;
+     TransformState transformState;
+     AnnotationManager annotationManager{style};
+-    std::shared_ptr<ImageManager> imageManager = std::make_shared<ImageManager>();
++    std::shared_ptr<ImageManager> imageManager = ImageManager::create();
+     std::shared_ptr<GlyphManager> glyphManager = std::make_shared<GlyphManager>();
+     gfx::DynamicTextureAtlasPtr dynamicTextureAtlas;
+     TaggedScheduler threadPool;
+diff --git a/test/tile/custom_geometry_tile.test.cpp b/test/tile/custom_geometry_tile.test.cpp
+index fed5a36bab44..e782d2bb7136 100644
+--- a/test/tile/custom_geometry_tile.test.cpp
++++ b/test/tile/custom_geometry_tile.test.cpp
+@@ -28,7 +28,7 @@ public:
+     TransformState transformState;
+     util::RunLoop loop;
+     AnnotationManager annotationManager{style};
+-    std::shared_ptr<ImageManager> imageManager = std::make_shared<ImageManager>();
++    std::shared_ptr<ImageManager> imageManager = ImageManager::create();
+     std::shared_ptr<GlyphManager> glyphManager = std::make_shared<GlyphManager>();
+     gfx::DynamicTextureAtlasPtr dynamicTextureAtlas;
+ 
+diff --git a/test/tile/geojson_tile.test.cpp b/test/tile/geojson_tile.test.cpp
+index 7ff13e748bc5..3fc2e5f0dbe4 100644
+--- a/test/tile/geojson_tile.test.cpp
++++ b/test/tile/geojson_tile.test.cpp
+@@ -28,7 +28,7 @@ public:
+     TransformState transformState;
+     util::RunLoop loop;
+     AnnotationManager annotationManager{style};
+-    std::shared_ptr<ImageManager> imageManager = std::make_shared<ImageManager>();
++    std::shared_ptr<ImageManager> imageManager = ImageManager::create();
+     std::shared_ptr<GlyphManager> glyphManager = std::make_shared<GlyphManager>();
+     gfx::DynamicTextureAtlasPtr dynamicTextureAtlas;
+ 
+diff --git a/test/tile/raster_dem_tile.test.cpp b/test/tile/raster_dem_tile.test.cpp
+index 60b4d12cd33d..5f842a686bd3 100644
+--- a/test/tile/raster_dem_tile.test.cpp
++++ b/test/tile/raster_dem_tile.test.cpp
+@@ -22,7 +22,7 @@ public:
+     TransformState transformState;
+     util::RunLoop loop;
+     AnnotationManager annotationManager{style};
+-    std::shared_ptr<ImageManager> imageManager = std::make_shared<ImageManager>();
++    std::shared_ptr<ImageManager> imageManager = ImageManager::create();
+     std::shared_ptr<GlyphManager> glyphManager = std::make_shared<GlyphManager>();
+     gfx::DynamicTextureAtlasPtr dynamicTextureAtlas;
+ 
+diff --git a/test/tile/raster_tile.test.cpp b/test/tile/raster_tile.test.cpp
+index f716fb6453c9..46af27e0f510 100644
+--- a/test/tile/raster_tile.test.cpp
++++ b/test/tile/raster_tile.test.cpp
+@@ -22,7 +22,7 @@ public:
+     TransformState transformState;
+     util::RunLoop loop;
+     AnnotationManager annotationManager{style};
+-    std::shared_ptr<ImageManager> imageManager = std::make_shared<ImageManager>();
++    std::shared_ptr<ImageManager> imageManager = ImageManager::create();
+     std::shared_ptr<GlyphManager> glyphManager = std::make_shared<GlyphManager>();
+     gfx::DynamicTextureAtlasPtr dynamicTextureAtlas;
+ 
